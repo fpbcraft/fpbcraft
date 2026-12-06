@@ -409,7 +409,13 @@ func (client *CurseForgeClient) CatalogCandidate(
 }
 
 func installedEntriesForProvider(cat catalog.Report, provider string) map[string]catalog.Entry {
-	return catalog.UniqueProjects(cat.Managed, provider)
+	result := map[string]catalog.Entry{}
+	for _, entry := range cat.Managed {
+		if entry.Provider == provider && strings.TrimSpace(entry.ProjectID) != "" {
+			result[entry.ProjectID] = entry
+		}
+	}
+	return result
 }
 
 func installedReleaseFromCatalog(entry catalog.Entry) Release {
