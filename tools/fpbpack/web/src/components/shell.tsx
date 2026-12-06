@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import {ServerStatusIndicator} from '@/components/server-status';
 import {useManagement} from '@/components/management-provider';
 
 const nav = [
@@ -118,6 +119,7 @@ export function Shell({children}: {children: ReactNode}) {
 
       <main className="min-w-0">
         <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <ServerStatusIndicator />
           {state.status.refresh?.refreshing ? (
             <div className="surface mb-4 rounded-box px-4 py-3">
               <div className="flex items-center justify-between gap-4 text-xs">

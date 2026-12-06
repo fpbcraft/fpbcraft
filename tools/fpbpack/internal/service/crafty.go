@@ -219,11 +219,19 @@ func (s *Service) ClearCraftyCredential() (CraftyStatus, error) {
 }
 
 func (s *Service) StartServer(ctx context.Context) (CraftyStatus, error) {
-	return s.craftyAction(ctx, "start_server")
+	status, err := s.craftyAction(ctx, "start_server")
+	if err == nil {
+		s.recordServerIntent("starting", "")
+	}
+	return status, err
 }
 
 func (s *Service) StopServer(ctx context.Context) (CraftyStatus, error) {
-	return s.craftyAction(ctx, "stop_server")
+	status, err := s.craftyAction(ctx, "stop_server")
+	if err == nil {
+		s.recordServerIntent("offline", "")
+	}
+	return status, err
 }
 
 func (s *Service) craftyAction(ctx context.Context, action string) (CraftyStatus, error) {

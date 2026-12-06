@@ -357,3 +357,20 @@ Crafty integration uses API v2 with bearer-token authentication. Start/Stop rema
 The left navigation includes **Tools** and an **Execution console**. The console updates every 1.5 seconds, displays operations chronologically, can filter by subsystem/severity/text, and supports pause/follow, copy, and download. It includes per-JAR scan and provider progress, per-artifact plan verification, Apply/Restore file operations, AutoModpack command responses, and live NeoForge installer stdout/stderr. The latest 1,000 entries are kept in memory (not persisted across service restarts). While a refresh is active, its progress banner links directly to the console. Tools exposes the practical running-server equivalents of `inventory`, `doctor`, `updates`, and a full refresh, plus JSON views for inventory, accepted catalog, diagnostics, updates, and status/version. The legacy catalog-migration workspace generator remains CLI-only because it accepts arbitrary output paths and an external Packwiz helper.
 
 If a managed JAR is changed manually outside FPBPack, the next inventory/full refresh reports drift instead of silently accepting it. **Adopt current JAR** is the explicit recovery path for intentional manual replacement: FPBPack verifies the replacement against the same Modrinth project, CurseForge project, or GitHub repository before updating accepted state. A replacement that cannot be proven to belong to the accepted source remains blocked.
+
+
+## Gate Lite server status (optional, native same-host deployment)
+
+In Gate 0.82.3 or a compatible later version enable its private config API:
+```yaml
+api:
+  enabled: true
+  bind: 127.0.0.1:8080
+```
+Keep the existing Lite route and backend intact. Change the on-disk fallback MOTD to a neutral "Temporarily unavailable" message so Gate can operate independently if FPBPack is down. Restart Gate once to enable the API. Never expose this unauthenticated administration API outside loopback.
+
+In FPBPack Overview → Server status, enable management and set the API URL (http://127.0.0.1:8080), backend (127.0.0.1:25566), and route host (usually *). The controller checks Crafty and directly pings the backend every five seconds, independently of inventory refresh. It updates only the selected single-backend Lite route's fallback MOTD and version label using Gate's version-checked ApplyConfig API; no file writes or Gate restarts are performed by FPBPack. Settings and intent are persisted separately in server-status.json. Gate's on-disk config is not changed. Gate restarts or external edits are reconciled on subsequent checks.
+
+Automatic mode distinguishes online, starting/restarting (20-minute timeout), deliberately stopped and unavailable. A stop observed outside FPBPack after a previously ready server is treated as unavailable because Crafty stats cannot prove administrative intent. Maintenance/custom overrides affect fallback only, not live server MOTD or login admission. Start/Restart through FPBPack clears the override. Verified Apply/Restore/NeoForge operations enter maintenance just before mutation when automatic mode is active; they never stop or start Minecraft automatically. Automatic maintenance also clears when the backend becomes ready. A status controller failure does not bypass or change existing mutation safeguards.
+
+This feature requires local FPBPack and Gate. Disable the integration if using an unsupported remote/container setup; the last runtime fallback remains until Gate reloads or restarts. Test with Minecraft stopped, during startup, and once ready.

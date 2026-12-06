@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {AlertTriangle, ArrowRight, PackageCheck, Server} from 'lucide-react';
 import {EmptyState, Metric, PageHeader, Pill} from '@/components/ui';
+import {ServerStatusPanel} from '@/components/server-status';
 import {useManagement} from '@/components/management-provider';
 import type {DiagnosticLevel} from '@/lib/management';
 
@@ -70,6 +71,7 @@ export default function OverviewPage() {
         />
       </section>
 
+      <ServerStatusPanel />
       <section className="grid gap-4 xl:grid-cols-2">
         <article className="panel">
           <div className="panel-header">
