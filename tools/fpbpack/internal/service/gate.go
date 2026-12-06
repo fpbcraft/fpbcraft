@@ -30,7 +30,11 @@ func gateCall(ctx context.Context, base, method string, input, output any) error
 	res,err := client.Do(req)
 	if err != nil { return fmt.Errorf("Gate %s: %w",method,err) }
 	defer res.Body.Close()
-	if res.StatusCode != 200 { return fmt.Errorf("Gate %s: HTTP %d",method,res.StatusCode) }
+	if res.StatusCode != 200 {
+		var failure struct{ Code string `json:"code"` }
+		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&failure)
+		return fmt.Errorf("Gate %s: HTTP %d (%s)",method,res.StatusCode,failure.Code)
+	}
 	return json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(output)
 }
 

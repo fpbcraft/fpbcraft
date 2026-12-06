@@ -48,6 +48,7 @@ type PublicServerStatus struct {
 type statusController struct {
 	mu sync.Mutex
 	actionMu sync.Mutex
+	restartInProgress bool
 	intent statusIntent
 	public PublicServerStatus
 }
@@ -120,6 +121,7 @@ func (s *Service) SetPublicServerStatus(settings ServerStatusSettings) (PublicSe
 	next.Settings = settings
 	next.AutoMaintenance = false
 	if err := s.persistStatusLocked(next); err != nil { return c.public, err }
+	if !settings.Enabled { c.public = PublicServerStatus{Settings:settings, State:"unknown"} }
 	return c.public, nil
 }
 
@@ -161,10 +163,16 @@ func (s *Service) RestartServer(ctx context.Context) (CraftyStatus,error) {
 	defer s.refreshMu.Unlock()
 	if !s.catalogMu.TryLock() { return CraftyStatus{}, fmt.Errorf("another operation is in progress") }
 	defer s.catalogMu.Unlock()
+	c.mu.Lock()
+	c.restartInProgress = true
+	c.mu.Unlock()
+	defer func() { c.mu.Lock(); c.restartInProgress = false; c.mu.Unlock() }()
 	s.recordServerIntent("restarting", "")
 	status, err := s.craftyAction(ctx, "stop_server")
 	if err != nil { return status, err }
-	return s.craftyAction(ctx, "start_server")
+	status, err = s.craftyAction(ctx, "start_server")
+	if err == nil { s.recordServerIntent("restarting", "") }
+	return status, err
 }
 
 func deriveServerState(intent statusIntent, crafty CraftyStatus, ready bool, now time.Time) string {
@@ -231,14 +239,14 @@ func (s *Service) reconcileServerStatus(ctx context.Context) {
 	if c.intent != initial { return }
 	now := time.Now()
 	next := initial
-	if ready {
+	if ready && !c.restartInProgress {
 		next.Expected = "running"
 		next.Since = time.Time{}
 		if next.AutoMaintenance {
 			next.Settings.Mode, next.Settings.Reason, next.Settings.ETA = "auto","",""
 			next.AutoMaintenance = false
 		}
-	} else if crafty.Connected && crafty.State == "running" && (next.Expected == "" || next.Expected == "offline") {
+	} else if crafty.Connected && crafty.State == "running" && (next.Expected == "" || next.Expected == "offline" || (next.Expected == "running" && c.public.CraftyState == "stopped")) {
 		next.Expected, next.Since = "starting", now
 	}
 	var persistError string
@@ -246,8 +254,9 @@ func (s *Service) reconcileServerStatus(ctx context.Context) {
 		if err := s.persistStatusLocked(next); err != nil { persistError = err.Error(); next = initial }
 	}
 	state := deriveServerState(next,crafty,ready,now)
+	if c.restartInProgress { state = "restarting" }
 	fallbackState := state
-	if ready {
+	if ready && !c.restartInProgress {
 		// A valid live ping takes precedence in Gate. Publish a neutral fallback
 		// in advance so an unexpected outage is never labelled maintenance.
 		fallbackState = "unavailable"

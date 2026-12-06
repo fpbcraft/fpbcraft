@@ -1,6 +1,10 @@
 package service
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -67,4 +71,30 @@ func TestStatusRejectsNonLoopback(t *testing.T){
 	settings=defaultStatusSettings()
 	settings.Backend="example.com:25566"
 	if validateStatusSettings(settings)==nil{t.Fatal("external backend accepted")}
+}
+
+func TestGateRPCVersionedFallback(t *testing.T) {
+	const payload = "config:\n  lite:\n    enabled: true\n    routes:\n    - host: '*'\n      backend: 127.0.0.1:25566\n      proxyProtocol: false\n"
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+		calls++
+		w.Header().Set("Content-Type","application/json")
+		switch r.URL.Path {
+		case gateRPC+"GetConfig":
+			_ = json.NewEncoder(w).Encode(map[string]string{"payload":payload,"version":"current"})
+		case gateRPC+"ApplyConfig":
+			var req struct {Config string `json:"config"`; IfMatch string `json:"ifMatch"`; Persist bool `json:"persist"`}
+			if err:=json.NewDecoder(r.Body).Decode(&req);err!=nil {t.Error(err)}
+			if req.IfMatch!="current" || req.Persist || !strings.Contains(req.Config,"Maintenance") || !strings.Contains(req.Config,"proxyProtocol: false") {t.Errorf("unexpected request: %+v",req)}
+			_ = json.NewEncoder(w).Encode(map[string]string{"version":"next"})
+		default:
+			t.Errorf("unexpected path: %s",r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	settings:=defaultStatusSettings()
+	settings.GateURL=srv.URL
+	if err:=updateGateFallback(context.Background(),settings,"Maintenance","Maintenance");err!=nil {t.Fatal(err)}
+	if calls!=2 {t.Fatalf("expected read and apply; got %d",calls)}
 }

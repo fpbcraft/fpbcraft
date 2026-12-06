@@ -219,6 +219,10 @@ func (s *Service) ClearCraftyCredential() (CraftyStatus, error) {
 }
 
 func (s *Service) StartServer(ctx context.Context) (CraftyStatus, error) {
+	s.serverStatus.actionMu.Lock()
+	defer s.serverStatus.actionMu.Unlock()
+	if !s.catalogMu.TryLock() { return CraftyStatus{}, fmt.Errorf("another modpack operation is in progress") }
+	defer s.catalogMu.Unlock()
 	status, err := s.craftyAction(ctx, "start_server")
 	if err == nil {
 		s.recordServerIntent("starting", "")
@@ -227,6 +231,10 @@ func (s *Service) StartServer(ctx context.Context) (CraftyStatus, error) {
 }
 
 func (s *Service) StopServer(ctx context.Context) (CraftyStatus, error) {
+	s.serverStatus.actionMu.Lock()
+	defer s.serverStatus.actionMu.Unlock()
+	if !s.catalogMu.TryLock() { return CraftyStatus{}, fmt.Errorf("another modpack operation is in progress") }
+	defer s.catalogMu.Unlock()
 	status, err := s.craftyAction(ctx, "stop_server")
 	if err == nil {
 		s.recordServerIntent("offline", "")
