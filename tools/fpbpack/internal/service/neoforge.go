@@ -197,6 +197,7 @@ func (s *Service) ChangeNeoForge(ctx context.Context, target string) (result Neo
 	if err != nil {
 		return NeoForgeChangeResult{}, err
 	}
+	s.beginStatusMaintenance("Updating NeoForge")
 	s.logEvent("info", "neoforge", "Running NeoForge server installer (live output follows)")
 	if err := s.runNeoForgeInstaller(ctx, installer); err != nil {
 		_ = restoreJVMArgs()

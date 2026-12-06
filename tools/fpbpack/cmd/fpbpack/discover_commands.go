@@ -125,6 +125,8 @@ func runServe(args []string) int {
 		return 2
 	}
 
+	go app.RunServerStatus(ctx)
+
 	webHandler := webui.Handler()
 	if *webDir != "" {
 		webHandler = http.FileServer(http.Dir(*webDir))
@@ -169,6 +171,9 @@ func runServe(args []string) int {
 			CraftyStatus:   app.CraftyStatus,
 			SetCraftyConfig: app.SetCraftyConfig,
 			ClearCraftyCredential: app.ClearCraftyCredential,
+			PublicServerStatus: app.PublicServerStatus,
+			SetPublicServerStatus: app.SetPublicServerStatus,
+			RestartServer: app.RestartServer,
 			StartServer:    app.StartServer,
 			StopServer:     app.StopServer,
 			NeoForgeStatus: app.NeoForgeStatus,

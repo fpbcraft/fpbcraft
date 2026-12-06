@@ -103,6 +103,9 @@ type ServerOptions struct {
 	CraftyStatus  CraftyStatusLoader
 	SetCraftyConfig CraftyConfigSetter
 	ClearCraftyCredential CraftyCredentialClearer
+	PublicServerStatus func() service.PublicServerStatus
+	SetPublicServerStatus func(service.ServerStatusSettings) (service.PublicServerStatus, error)
+	RestartServer ServerControl
 	StartServer   ServerControl
 	StopServer    ServerControl
 	NeoForgeStatus NeoForgeStatusLoader
@@ -159,6 +162,9 @@ type Server struct {
 	craftyStatus   CraftyStatusLoader
 	setCraftyConfig CraftyConfigSetter
 	clearCraftyCredential CraftyCredentialClearer
+	publicServerStatus func() service.PublicServerStatus
+	setPublicServerStatus func(service.ServerStatusSettings) (service.PublicServerStatus, error)
+	restartServer ServerControl
 	startServer    ServerControl
 	stopServer     ServerControl
 	neoForgeStatus NeoForgeStatusLoader
@@ -217,6 +223,9 @@ func NewHandlerWithOptions(loader Loader, version string, opts ServerOptions) ht
 		craftyStatus: opts.CraftyStatus,
 		setCraftyConfig: opts.SetCraftyConfig,
 		clearCraftyCredential: opts.ClearCraftyCredential,
+		publicServerStatus: opts.PublicServerStatus,
+		setPublicServerStatus: opts.SetPublicServerStatus,
+		restartServer: opts.RestartServer,
 		startServer: opts.StartServer,
 		stopServer: opts.StopServer,
 		neoForgeStatus: opts.NeoForgeStatus,
@@ -275,6 +284,9 @@ func NewHandlerWithOptions(loader Loader, version string, opts ServerOptions) ht
 	mux.HandleFunc("GET /api/crafty", server.crafty)
 	mux.HandleFunc("PUT /api/crafty", server.updateCrafty)
 	mux.HandleFunc("DELETE /api/crafty/credentials", server.clearCraftyCredentials)
+	mux.HandleFunc("GET /api/server/status", server.getPublicServerStatus)
+	mux.HandleFunc("PUT /api/server/status", server.updatePublicServerStatus)
+	mux.HandleFunc("POST /api/server/restart", server.restartMinecraftServer)
 	mux.HandleFunc("POST /api/server/start", server.startMinecraftServer)
 	mux.HandleFunc("POST /api/server/stop", server.stopMinecraftServer)
 	mux.HandleFunc("GET /api/neoforge", server.neoForge)

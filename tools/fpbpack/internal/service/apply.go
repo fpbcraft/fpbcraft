@@ -136,6 +136,7 @@ func (s *Service) ApplyPlan(ctx context.Context, planID string) (result ApplyRes
 		s.mu.Unlock()
 	}()
 
+	s.beginStatusMaintenance("Updating mods")
 	s.logEvent("info", "apply", fmt.Sprintf("Committing %d verified file operations", len(staged)))
 	if err = commitStagedOperations(s.options.ServerRoot, staged, func(item stagedPlanOperation) {
 		s.logEvent("info", "apply", fmt.Sprintf("%s: %s -> %s", item.ChangeName, item.Operation.Action, item.Operation.TargetPath))
@@ -295,6 +296,7 @@ func (s *Service) RestoreBackup(ctx context.Context, backupID string) (result Re
 		s.mu.Unlock()
 	}()
 
+	s.beginStatusMaintenance("Restoring modpack backup")
 	s.logEvent("info", "restore", "Restoring verified backup files")
 	if err = s.restoreManifestFiles(plan, manifest); err != nil {
 		restored = true

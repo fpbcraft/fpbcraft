@@ -93,6 +93,7 @@ type RefreshStatus struct {
 }
 
 type Service struct {
+	serverStatus statusController
 	mu            sync.RWMutex
 	refreshMu     sync.Mutex
 	catalogMu     sync.Mutex
@@ -145,6 +146,7 @@ func New(ctx context.Context, options Options) (*Service, error) {
 		}
 	}
 	service.loadRuntimeCaches()
+	service.loadServerStatus()
 	service.logEvent("info", "service", "FPBPack started from persisted state; automatic refresh waits for its configured interval")
 	return service, nil
 }
